@@ -101,9 +101,20 @@ def test_update_fact(memory):
 
 
 def test_get_all_facts(memory):
-    memory.remember("Fact 1")
-    memory.remember("Fact 2")
-    memory.add_episode("An episode")  # Should not appear in semantic facts
+    # Use SPO triples so deduplication does not collapse dissimilar facts
+    memory.remember(
+        "The Python programming language was designed for readability",
+        subject="Python",
+        predicate="designed_for",
+        object_="readability",
+    )
+    memory.remember(
+        "The Eiffel Tower is located in Paris France",
+        subject="Eiffel Tower",
+        predicate="located_in",
+        object_="Paris",
+    )
+    memory.add_episode("User started a new conversation")  # Should not appear in semantic facts
     facts = memory.semantic.get_all_facts()
     assert len(facts) == 2
     for fact in facts:

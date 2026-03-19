@@ -7,7 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class MemoryConfig(BaseModel):
@@ -50,5 +50,4 @@ class MemoryConfig(BaseModel):
     semantic_dedup_threshold: float = Field(default=0.92, ge=0.0, le=1.0)
     """Similarity above which two semantic facts are considered duplicates."""
 
-    class Config:
-        validate_assignment = True
+    model_config = ConfigDict(validate_assignment=True)

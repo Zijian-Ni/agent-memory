@@ -1,7 +1,11 @@
 """Tests for the decay engine and Ebbinghaus forgetting curve."""
 
 import math
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 import pytest
 from agent_memory import AgentMemory, MemoryConfig
@@ -63,7 +67,7 @@ def test_decay_engine_archives_weak_memories():
     item = m.remember("A very old memory", importance=0.0)
 
     # Simulate very old last_accessed (10000 days ago)
-    old_time = (datetime.utcnow() - timedelta(days=10000)).isoformat()
+    old_time = (_utcnow() - timedelta(days=10000)).isoformat()
     m.store.update_fields(item.id, last_accessed=old_time, strength=0.99)
 
     archived = m.decay.run()
@@ -98,7 +102,7 @@ def test_importance_slows_decay():
     item_low = m_low.remember("Low importance fact", importance=0.0)
     item_high = m_high.remember("High importance fact", importance=1.0)
 
-    old_time = (datetime.utcnow() - timedelta(days=30)).isoformat()
+    old_time = (_utcnow() - timedelta(days=30)).isoformat()
     m_low.store.update_fields(item_low.id, last_accessed=old_time)
     m_high.store.update_fields(item_high.id, last_accessed=old_time)
 

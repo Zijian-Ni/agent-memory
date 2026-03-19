@@ -17,6 +17,7 @@ from .episodic import EpisodicMemory
 from .graph import MemoryGraph
 from .models import (
     MemoryItem,
+    MemoryStatus,
     MemoryType,
     Query,
     RelationshipType,
@@ -323,7 +324,7 @@ class AgentMemory:
     def stats(self) -> Dict[str, Any]:
         """Return memory system statistics."""
         all_items = self.store.list_all()
-        archived = self.store.list_all(status=None)  # includes all statuses
+        archived = self.store.list_all(status=MemoryStatus.ARCHIVED)
         type_counts: Dict[str, int] = {}
         for item in all_items:
             key = item.memory_type
@@ -342,6 +343,7 @@ class AgentMemory:
 
         return {
             "total_active": len(all_items),
+            "total_archived": len(archived),
             "by_type": type_counts,
             "avg_strength": round(avg_strength, 4),
             "avg_importance": round(avg_importance, 4),

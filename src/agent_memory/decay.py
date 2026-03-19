@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, List, Tuple
 
 if TYPE_CHECKING:
@@ -83,7 +83,7 @@ class DecayEngine:
         Returns:
             Number of memories archived as a result of decay.
         """
-        now = datetime.utcnow()
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
         rows = self.store.get_active_ids_and_strength()
         updates: List[Tuple[float, str, str]] = []
         archived = 0
@@ -138,7 +138,7 @@ class DecayEngine:
         self.store.update_fields(
             memory_id,
             strength=new_strength,
-            last_accessed=datetime.utcnow(),
+            last_accessed=datetime.now(timezone.utc).replace(tzinfo=None),
             access_count=item.access_count + 1,
             metadata=metadata,
         )

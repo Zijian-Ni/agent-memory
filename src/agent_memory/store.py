@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from .models import MemoryItem, MemoryRelationship, MemoryStatus, MemoryType
@@ -72,6 +72,13 @@ CREATE TRIGGER IF NOT EXISTS memories_au AFTER UPDATE ON memories BEGIN
     VALUES ('delete', old.rowid, old.id, old.content, old.summary, old.subject, old.predicate, old.object_, old.skill_name);
     INSERT INTO memories_fts(rowid, id, content, summary, subject, predicate, object_, skill_name)
     VALUES (new.rowid, new.id, new.content, new.summary, new.subject, new.predicate, new.object_, new.skill_name);
+END;
+
+CREATE TRIGGER IF NOT EXISTS memories_bir BEFORE INSERT ON memories
+WHEN EXISTS (SELECT 1 FROM memories WHERE id = new.id) BEGIN
+    INSERT INTO memories_fts(memories_fts, rowid, id, content, summary, subject, predicate, object_, skill_name)
+    SELECT 'delete', rowid, id, content, summary, subject, predicate, object_, skill_name
+    FROM memories WHERE id = new.id;
 END;
 """
 
@@ -203,8 +210,13 @@ class MemoryStore:
         return self._row_to_item(row)
 
     def delete(self, memory_id: str) -> bool:
-        """Delete a memory item (hard delete)."""
+        """Delete a memory item (hard delete). Also removes associated relationships."""
         conn = self._connect()
+        # Delete relationships first to satisfy the FK constraint
+        conn.execute(
+            "DELETE FROM relationships WHERE source_id = ? OR target_id = ?",
+            (memory_id, memory_id),
+        )
         cursor = conn.execute("DELETE FROM memories WHERE id = ?", (memory_id,))
         conn.commit()
         return cursor.rowcount > 0
@@ -241,10 +253,16 @@ class MemoryStore:
     def list_all(
         self,
         memory_type: Optional[MemoryType] = None,
-        status: Optional[MemoryStatus] = None,
+        status: Optional[MemoryStatus] = MemoryStatus.ACTIVE,
         min_strength: float = 0.0,
     ) -> List[MemoryItem]:
-        """List memory items with optional filters."""
+        """List memory items with optional filters.
+
+        Args:
+            memory_type: Filter by memory type; ``None`` means all types.
+            status: Filter by status; ``None`` means all statuses (active + archived + consolidated).
+            min_strength: Only return memories at or above this strength.
+        """
         conditions = ["strength >= :min_strength"]
         params: Dict[str, Any] = {"min_strength": min_strength}
 
@@ -286,6 +304,7 @@ class MemoryStore:
         return [self._row_to_item(r) for r in rows]
 
     def get_all_active(self) -> List[MemoryItem]:
+        """Return all memories with status='active'."""
         return self.list_all(status=MemoryStatus.ACTIVE)
 
     def get_by_skill(self, skill_name: str) -> List[MemoryItem]:

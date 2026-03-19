@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import math
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional, TYPE_CHECKING
 
 from .models import MemoryItem, MemoryStatus, MemoryType, Query, RetrievalResult
@@ -35,7 +35,7 @@ def _recency_score(last_accessed: datetime, half_life_days: float = 7.0) -> floa
     Score = exp(-ln(2)/half_life * elapsed_days)
     At half_life_days elapsed, score = 0.5.
     """
-    elapsed = (datetime.utcnow() - last_accessed).total_seconds() / 86400.0
+    elapsed = (datetime.now(timezone.utc).replace(tzinfo=None) - last_accessed).total_seconds() / 86400.0
     return math.exp(-math.log(2) / max(half_life_days, 0.01) * elapsed)
 
 
@@ -142,19 +142,14 @@ class RetrievalEngine:
 
     def _filter(self, candidates: List[MemoryItem], query: Query) -> List[MemoryItem]:
         out = []
-        allowed_statuses = {MemoryStatus.ACTIVE}
+        allowed_statuses: set = {"active"}
         if query.include_archived:
-            allowed_statuses.add(MemoryStatus.ARCHIVED)
+            allowed_statuses.add("archived")
 
         for item in candidates:
-            if item.status not in allowed_statuses and item.status != "active" and item.status != "archived":
-                if item.status not in ("active", "archived"):
-                    continue
-
-            status_ok = item.status in ("active",) or (
-                query.include_archived and item.status in ("archived",)
-            )
-            if not status_ok:
+            # Normalise status to string for comparison
+            item_status = item.status.value if hasattr(item.status, "value") else item.status
+            if item_status not in allowed_statuses:
                 continue
 
             if item.strength < query.min_strength:
@@ -163,7 +158,8 @@ class RetrievalEngine:
                 continue
             if query.memory_types:
                 allowed = [t.value if hasattr(t, "value") else t for t in query.memory_types]
-                if item.memory_type not in allowed:
+                item_type = item.memory_type.value if hasattr(item.memory_type, "value") else item.memory_type
+                if item_type not in allowed:
                     continue
 
             # Custom filters

@@ -146,24 +146,22 @@ class MemoryGraph:
         frontier = {memory_id}
         result = []
 
+        rt_val = relationship_type.value if (relationship_type and hasattr(relationship_type, "value")) else relationship_type
+
         for _ in range(max_depth):
             next_frontier: Set[str] = set()
             for node in frontier:
                 if direction in ("out", "both"):
-                    for nbr, edge_data in g[node].items() if node in g else []:
-                        if relationship_type is None or edge_data.get("relationship_type") == (
-                            relationship_type.value if hasattr(relationship_type, "value") else relationship_type
-                        ):
+                    for nbr, edge_data in list(g[node].items()):
+                        if rt_val is None or edge_data.get("relationship_type") == rt_val:
                             if nbr not in visited:
                                 next_frontier.add(nbr)
                                 result.append(nbr)
                                 visited.add(nbr)
                 if direction in ("in", "both"):
-                    for pred in g.predecessors(node):
+                    for pred in list(g.predecessors(node)):
                         edge_data = g[pred][node]
-                        if relationship_type is None or edge_data.get("relationship_type") == (
-                            relationship_type.value if hasattr(relationship_type, "value") else relationship_type
-                        ):
+                        if rt_val is None or edge_data.get("relationship_type") == rt_val:
                             if pred not in visited:
                                 next_frontier.add(pred)
                                 result.append(pred)
